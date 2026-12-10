@@ -154,5 +154,12 @@ LeoHR.Server/
 7. **Audited entities inherit `BaseAuditableEntity`**; never set its fields by hand.
 8. **Comments:** one line for a non-obvious *why*. Never describe UI behaviour.
 9. **HR-editable seed data** goes in raw SQL in a migration's `Up()`, not `HasData` (a later seed change overwrites HR's edits). `HasData` is only for read-only lists.
-10. **API dates are UTC `DateTime`:** every date in a response is a `DateTime` in UTC (ISO 8601 with `Z`); the client converts it to local time for display. Don't return `DateOnly`.
-11. **List endpoints are paged:** take a filter model derived from `BaseFilterModel` (`PageNumber`, `PageSize`) `[FromQuery]` and return `PagedResult<T>` (`Shared/Models/Filter/`). Never return a bare `List<T>`.
+10. **API moments are UTC `DateTime`:** every moment in a response is a `DateTime` in UTC (ISO 8601 with `Z`); the client converts it to local time for display. A calendar day the entity stores as `DateOnly` (e.g. a flow's `StartDate`) is returned as `DateOnly` — as a UTC timestamp it can show as the day before.
+11. **Growing lists are paged:** take a filter model derived from `BaseFilterModel` (`PageNumber`, `PageSize`) `[FromQuery]` and return `PagedResult<T>` (`Shared/Models/Filter/`). A list that stays small by nature (e.g. a type's flows, a few dozen at most) returns a plain array.
+
+## Team memory
+
+Auto memory is off. Shared knowledge lives in `memory/` as dated notes (`YYYY-MM-DD-topic.md`: title, date · author, the fact, why).
+
+- Before starting a task, read the notes in `memory/` that touch the area you change. A note can be newer than these rules.
+- When a task settles something not obvious from the code (a decision, an exception to a rule, a gotcha), add a note in the same change.
