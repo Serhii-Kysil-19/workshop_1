@@ -163,3 +163,8 @@ Auto memory is off. Shared knowledge lives in `memory/` as dated notes (`YYYY-MM
 
 - Before starting a task, read the notes in `memory/` that touch the area you change. A note can be newer than these rules.
 - When a task settles something not obvious from the code (a decision, an exception to a rule, a gotcha), add a note in the same change.
+
+## Committing
+
+When a task is done (build and `dotnet format` pass, memory note added if needed), commit it on the current
+feature branch without asking. Never commit on `develop` or `master`, and don't push unless asked.
