@@ -26,8 +26,8 @@ public class OnboardingFlowsController(IOnboardingFlowsService service, IOnboard
     [Authorize(Policy = nameof(Policies.OnboardingAdmin))]
     public async Task<ActionResult<List<StartingSoonFlowDto>>> GetStartingSoon([FromQuery] DateOnly? today)
     {
-        List<StartingSoonFlowDto> flows = await service.GetStartingSoon(today);
-        return Ok(flows);
+        Result<List<StartingSoonFlowDto>> result = await service.GetStartingSoon(today);
+        return result.ToActionResult();
     }
 
     [HttpGet("{id:int}")]

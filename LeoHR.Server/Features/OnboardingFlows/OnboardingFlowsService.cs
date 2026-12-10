@@ -47,7 +47,7 @@ public class OnboardingFlowsService(
         return [.. flows.Select(f => OnboardingFlowMapper.MapToDto(f, names, warningContext, types, tasksWithFields))];
     }
 
-    public async Task<List<StartingSoonFlowDto>> GetStartingSoon(DateOnly? today)
+    public async Task<Result<List<StartingSoonFlowDto>>> GetStartingSoon(DateOnly? today)
     {
         // "Today" is HR's local date from the browser; the server's UTC date lags it for a few hours each night.
         DateOnly from = today ?? DateOnly.FromDateTime(DateTime.UtcNow);
@@ -61,11 +61,11 @@ public class OnboardingFlowsService(
             .ToListAsync();
 
         Dictionary<string, string> names = await data.ResolveEmployeeNames(flows.Select(f => f.ResponsiblePersonId));
-        return [.. flows.Select(f => new StartingSoonFlowDto(
+        return Result.Ok<List<StartingSoonFlowDto>>([.. flows.Select(f => new StartingSoonFlowDto(
             f.Id,
             f.FullName,
             f.StartDate,
-            names.GetValueOrDefault(f.ResponsiblePersonId, string.Empty)))];
+            names.GetValueOrDefault(f.ResponsiblePersonId, string.Empty)))]);
     }
 
     public async Task<Result<OnboardingFlowDto>> GetById(int id)
