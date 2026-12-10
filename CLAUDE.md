@@ -52,7 +52,14 @@ npm test                          # Angular @angular/build:unit-test runner — 
 
 A husky `pre-commit` hook runs `lint-staged` (prettier + `eslint --fix` on staged files).
 
-There is no backend test project. There are no frontend tests yet.
+There are no frontend tests yet. Backend integration tests live in `LeoHR.Server.IntegrationTests/` (CI runs
+them on every MR; locally they start Postgres in Docker via Testcontainers):
+
+```bash
+dotnet test LeoHR.Server.IntegrationTests -p:ShouldRunNpmInstall=false
+```
+
+When a ticket says "no tests needed", don't add tests, but the existing ones must still pass.
 
 ## Big-picture architecture
 
@@ -80,9 +87,12 @@ migration — see `LeoHR.Server/README.md`.
 ### Auth
 
 OIDC against Leobit IdentityServer (`test.identity.leobit.co` / `identity.leobit.co`). Client uses
-`angular-oauth2-oidc`; server uses JwtBearer (`AddLeoHRAuthentication`). Two authorization policies:
-`Policies.Default` (the default policy) and `Policies.Manage`. Controllers are `[Authorize]`; manage-only
-actions add `[Authorize(Policy = nameof(Policies.Manage))]`.
+`angular-oauth2-oidc`; server uses JwtBearer (`AddLeoHRAuthentication`). Policies live in
+`Shared/Extensions/Authentication/Policies.cs`: `Default`, `Manage` / `ManageRead` / `ManageAdmin` (promotions,
+employees, knowledge evaluations), `OnboardingWrite` (every onboarding HR) / `OnboardingAdmin` (onboarding
+admins only) / `OnboardingTasks`, and `Integrations`. Controllers set a policy at class level; an action that
+needs a narrower one adds `[Authorize(Policy = nameof(Policies.X))]`. "Only onboarding admins" in a ticket
+means `OnboardingAdmin`; "same access as endpoint X" means copy X's attributes.
 
 ### Backend — Vertical Slice Architecture
 
@@ -154,5 +164,22 @@ LeoHR.Server/
 7. **Audited entities inherit `BaseAuditableEntity`**; never set its fields by hand.
 8. **Comments:** one line for a non-obvious *why*. Never describe UI behaviour.
 9. **HR-editable seed data** goes in raw SQL in a migration's `Up()`, not `HasData` (a later seed change overwrites HR's edits). `HasData` is only for read-only lists.
-10. **API dates are UTC `DateTime`:** every date in a response is a `DateTime` in UTC (ISO 8601 with `Z`); the client converts it to local time for display. Don't return `DateOnly`.
-11. **List endpoints are paged:** take a filter model derived from `BaseFilterModel` (`PageNumber`, `PageSize`) `[FromQuery]` and return `PagedResult<T>` (`Shared/Models/Filter/`). Never return a bare `List<T>`.
+10. **API moments are UTC `DateTime`:** every moment in a response is a `DateTime` in UTC (ISO 8601 with `Z`); the client converts it to local time for display. A calendar day the entity stores as `DateOnly` (e.g. a flow's `StartDate`) is returned as `DateOnly` — as a UTC timestamp it can show as the day before.
+11. **Growing lists are paged:** take a filter model derived from `BaseFilterModel` (`PageNumber`, `PageSize`) `[FromQuery]` and return `PagedResult<T>` (`Shared/Models/Filter/`). A list that stays small by nature (e.g. a type's flows, a few dozen at most) returns a plain array.
+12. **"Today" is HR's date, not the server's:** a filter relative to today takes `[FromQuery] DateOnly? today` (`yyyy-MM-dd`, the browser's local date) and falls back to `DateOnly.FromDateTime(DateTime.UtcNow)` only when it is missing. The server runs in UTC. See `memory/2026-10-28-today-in-filters.md`.
+
+## Team memory
+
+Auto memory is off. Shared knowledge lives in `memory/` as dated notes (`YYYY-MM-DD-topic.md`: title, date · author, the fact, why).
+
+- Before starting a task, read the notes in `memory/` that touch the area you change. A note can be newer than these rules.
+- When a task settles something not obvious from the code (a decision, an exception to a rule, a gotcha), add a note in the same change.
+
+## Committing
+
+When a task is done (build, `dotnet format` and the integration tests pass, memory note added if needed),
+commit it on the current feature branch without asking. Never commit on `main`, `develop` or `master`.
+
+A batch of tickets goes on one feature branch as one commit per ticket, and ships as **one PR** with the
+final result. Before pushing, re-read each ticket's acceptance criteria against the diff. Push and open the
+PR only when the user says the batch is finished.

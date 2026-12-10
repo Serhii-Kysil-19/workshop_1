@@ -22,6 +22,9 @@ public record OnboardingTypesDto(
 
 public record SetTypeArchivedRequest(bool IsArchived);
 
+/// <summary>StartDate is a calendar day, so it stays a DateOnly: as a UTC timestamp it can show as the day before.</summary>
+public record TypeFlowDto(int Id, string FullName, DateOnly StartDate);
+
 public record TypeTemplateSelectionDto(int TemplateId, bool IsEnabled);
 
 public record OnboardingTypeDetailDto(

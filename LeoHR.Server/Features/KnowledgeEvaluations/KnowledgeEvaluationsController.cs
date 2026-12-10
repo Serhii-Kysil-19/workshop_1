@@ -24,6 +24,14 @@ public class KnowledgeEvaluationsController(IKnowledgeEvaluationsService service
         return result.ToActionResult();
     }
 
+    [HttpGet("overdue")]
+    [Authorize(Policy = nameof(Policies.Manage))]
+    public async Task<ActionResult<List<OverdueKnowledgeEvaluationDto>>> GetOverdue([FromQuery] DateOnly? today)
+    {
+        Result<List<OverdueKnowledgeEvaluationDto>> result = await service.GetOverdue(today);
+        return result.ToActionResult();
+    }
+
     [HttpGet("promotion/{promotionId:int}")]
     public async Task<ActionResult<KnowledgeEvaluationDto?>> GetLatestForPromotion(int promotionId)
     {

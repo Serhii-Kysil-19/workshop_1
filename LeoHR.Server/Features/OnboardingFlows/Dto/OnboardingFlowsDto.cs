@@ -87,6 +87,9 @@ public record CreateOnboardingFlowRequest(
     List<int>? OptionalTemplateIds
 );
 
+/// <summary>StartDate is a calendar day, so it stays a DateOnly: as a UTC timestamp it can show as the day before.</summary>
+public record StartingSoonFlowDto(int Id, string FullName, DateOnly StartDate, string ResponsiblePersonName);
+
 public record UnassignedTaskDto(
     int TaskId,
     string Title,
