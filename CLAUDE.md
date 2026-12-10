@@ -52,7 +52,14 @@ npm test                          # Angular @angular/build:unit-test runner — 
 
 A husky `pre-commit` hook runs `lint-staged` (prettier + `eslint --fix` on staged files).
 
-There is no backend test project. There are no frontend tests yet.
+### Backend integration tests (`LeoHR.Server.IntegrationTests/`)
+
+```bash
+dotnet test LeoHR.Server.IntegrationTests -p:ShouldRunNpmInstall=false   # starts its own Postgres container (Docker needed)
+```
+
+Set `LEOHR_TEST_CONNECTION_STRING` to use an existing database instead (CI does). See
+`.claude/rules/ci-integration-tests.md`. There are no frontend tests yet.
 
 ## Big-picture architecture
 
@@ -116,7 +123,25 @@ and `LeoHR.Server/README.md`.
 `develop` → build + deploy to Test (automatic). `master` → build + deploy to Production (manual gate).
 `dotnet publish` runs the Angular build itself (via the `.esproj` project reference) and emits the SPA into
 `wwwroot/`, so a single ASP.NET process serves both the SPA and `/api`, reverse-proxied by Nginx on EC2.
-CI fails the build on `dotnet format --verify-no-changes`.
+CI fails the build on `dotnet format --verify-no-changes`. The `integration-test` job runs on MRs, `develop`
+and `master`; the Production deploy waits for it, the Test deploy doesn't.
+
+### Topic rules (`.claude/rules/`)
+
+Knowledge that only matters for part of the code lives in `.claude/rules/*.md`. Each file's `paths:` front
+matter says which files it applies to. Read the matching file before changing that area:
+
+| File | Covers |
+|---|---|
+| `personal-data.md` | GDPR: no names or emails in logs and errors (applies everywhere) |
+| `backend-api.md` | 409 only for duplicates; the client's `today` parameter in date filters |
+| `employee-directory.md` | Employee API cache, stale fallback, managers resolved by id |
+| `promotion-activities.md` | The two meanings of `CarriedFromPromotionId` |
+| `onboarding-flow-warnings.md` | One source for flow warnings and their counts |
+| `ci-integration-tests.md` | How CI runs the integration tests, and why |
+| `dependencies.md` | Upgrade EF Core with .NET |
+
+Integration with other apps (`POST api/integrations/events`) is documented in `LeoHR.Server/README.md`.
 
 ---
 
@@ -150,9 +175,9 @@ LeoHR.Server/
    - Fix a violation in the MR that meets it.
 4. **`Shared/`** holds cross-cutting infra (DbContexts, email, auth, Employee API) and types used by 2+ slices. Entities live in `Models/Entities/`.
 5. **Register in `Program.cs`** as `AddScoped<IXxx, XxxService>()`. Never forward a `Shared/` interface with `GetRequiredService<…Service>()`.
-6. **Results, not exceptions:** services return `Result`/`Result<T>`; controllers call `.ToActionResult()`.
+6. **Results, not exceptions:** services return `Result`/`Result<T>`; controllers call `.ToActionResult()`. A duplicate is `DuplicateResourceError` (409); any other broken rule is `BusinessRuleError` (400).
 7. **Audited entities inherit `BaseAuditableEntity`**; never set its fields by hand.
 8. **Comments:** one line for a non-obvious *why*. Never describe UI behaviour.
 9. **HR-editable seed data** goes in raw SQL in a migration's `Up()`, not `HasData` (a later seed change overwrites HR's edits). `HasData` is only for read-only lists.
-10. **API dates are UTC `DateTime`:** every date in a response is a `DateTime` in UTC (ISO 8601 with `Z`); the client converts it to local time for display. Don't return `DateOnly`.
+10. **API dates are UTC `DateTime`:** every date in a response is a `DateTime` in UTC (ISO 8601 with `Z`); the client converts it to local time for display. Don't return `DateOnly`. Exception for input: filters relative to today take the browser's `today=yyyy-MM-dd` (see `.claude/rules/backend-api.md`).
 11. **List endpoints are paged:** take a filter model derived from `BaseFilterModel` (`PageNumber`, `PageSize`) `[FromQuery]` and return `PagedResult<T>` (`Shared/Models/Filter/`). Never return a bare `List<T>`.

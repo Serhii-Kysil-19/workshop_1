@@ -369,19 +369,33 @@ Supported `eventType` values (also visible in the OpenAPI document):
 
 | `eventType` | Email | Recipients | `parameters` |
 |---|---|---|---|
-| `EnglishLevelChanged` with `parameters` | `english_level_changed` (HTML) | To: the employee, CC: their HR manager | `currentLevel` (required), `previousLevel`, `strengths`, `improvementAreas` |
-| `EnglishLevelChanged` without `parameters` | `employee_event` | The employee's HR manager | — |
-| `EnglishGroupAssigned` | `english_group_assigned` (HTML) | The employee only | `groupName`, `schedule`, `sessionsPerWeek` (all required) |
+| `EnglishLevelChanged` | `english_level_changed` (HTML) | To: the employee, CC: their HR manager | `currentLevel` (required, else `400`), `previousLevel`, `strengths`, `improvementAreas`, `teacherId` |
+| `EnglishGroupAssigned` | `english_group_assigned` (HTML) | The employee only | `groupName`, `schedule`, `sessionsPerWeek` (all required), `teacherId` |
 
 - `{employeeName}` comes from the Employee API, not from the caller. Every parameter value is HTML-encoded.
 - `strengths` and `improvementAreas` are lists, one item per line (`\n`); LeoHR renders each as a `<ul>`. An empty level shows as `-`.
-- When the HR manager of an `EnglishLevelChanged` employee is missing, has no email, or matches several active employees
-  by name, the email goes to the employee without CC and a warning is logged.
-- The generic `employee_event` email (parameters `{employeeName}`, `{eventType}`, `{eventDescription}`) fails with `400`
-  when the employee has no HR manager, the HR manager's email isn't found, or the name matches several active employees.
+- `teacherId` (optional) is an Employee API id; a found teacher becomes the sender and a recipient. An unknown one is
+  logged and the email goes without them.
+- Managers are resolved by Employee API id (`HrManagerId`), not by name (IPR-4126). When the HR manager has no id or has
+  left, the email goes without them and a warning is logged; if that leaves no To recipient, the call fails with `400`.
+  The generic `employee_event` email (parameters `{employeeName}`, `{eventType}`, `{eventDescription}`) goes to the HR
+  manager, so it fails with `400` in that case. See `.claude/rules/employee-directory.md`.
 
 All templates live in `email_templates` and HR can edit them. To add an event type, add a value to `EmployeeEventType` and
 a row to the table above; it uses the generic `employee_event` email unless `NotificationsService` gives it its own.
+
+### The English app (`leo-english-blazor`)
+
+Decided in IPR-4091: the English app has no email code. It reports events here and LeoHR sends every English email
+from a template HR can edit.
+
+- It calls LeoHR once, after its own save, with no retry. If LeoHR is down, that email is lost.
+- It sends plain text; LeoHR builds all the HTML. Lists are joined with `\n`, empty optional values are left out,
+  a cleared level is sent as `"-"`.
+- A new English email means a new event type and template here, not code in the English app.
+- Release order: LeoHR first, then the English app; otherwise new event types fail with `400`.
+- If a student says the email never came, search the LeoHR log for the `Failed to send email ... with subject ...`
+  error around that time. That line contains the recipient's address: don't copy it into tickets or docs.
 
 ---
 
